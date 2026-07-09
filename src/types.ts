@@ -7,6 +7,7 @@ export interface FilterState {
 
 export interface KPIData {
   receitaContratada: number;
+  receitaContratadaVsMesAnterior?: number | null;
   custoPrevisto: number;
   custoReal: number;
   margemPrevista: number;
@@ -28,6 +29,8 @@ export interface KPIData {
   pedidosEmAberto?: number;
   atrasosEntrega?: number;
   comprasEmergenciais?: number;
+  totalPendingValue?: number;
+  totalLateValue?: number;
 }
 
 export interface CurvaSData {
@@ -129,6 +132,7 @@ export interface FluxoCaixaDetalhadoRow {
   saidas: number;
   saldoProjetado: number;
   saldoReal: number;
+  isProjection?: boolean;
 }
 
 export interface FinanceIndicator {

@@ -76,6 +76,30 @@ export default function FinancialDashboard({ data }: FinancialDashboardProps) {
     }).format(val);
   };
 
+  const formatCurrencyCompact = (val: number) => {
+    return new Intl.NumberFormat('pt-BR', {
+      style: 'currency',
+      currency: 'BRL',
+      notation: 'compact',
+      compactDisplay: 'short',
+      maximumFractionDigits: 1,
+    }).format(val);
+  };
+
+  const formatMiAsBrl = (miValue: number) => formatCurrencyRaw(miValue * 1_000_000);
+
+  const reciboVsMesAnterior = kpis.receitaContratadaVsMesAnterior;
+  const hasReciboComparativo = typeof reciboVsMesAnterior === 'number';
+  const reciboTrendUp = (reciboVsMesAnterior ?? 0) >= 0;
+  const reciboTrendColor = !hasReciboComparativo
+    ? 'text-slate-400'
+    : reciboTrendUp
+      ? 'text-emerald-400'
+      : 'text-rose-400';
+  const reciboTrendLabel = !hasReciboComparativo
+    ? 'Sem base no mês anterior'
+    : `${reciboTrendUp ? '+' : ''}${reciboVsMesAnterior.toFixed(1).replace('.', ',')}% vs mês ant.`;
+
   return (
     <div className="flex flex-col gap-6 p-6 animate-fade-in select-text">
       {/* 1. Top KPIs Row */}
@@ -85,9 +109,15 @@ export default function FinancialDashboard({ data }: FinancialDashboardProps) {
           <div className="flex flex-col gap-1">
             <span className="text-[9px] text-slate-500 uppercase tracking-widest font-bold">Receita Contratada</span>
             <span className="text-base font-black text-white">{formatCurrencyMi(kpis.receitaContratada)}</span>
-            <span className="text-[9px] text-emerald-400 font-bold flex items-center gap-0.5">
-              <ArrowUpRight size={10} />
-              12,6% vs mês ant.
+            <span className={`text-[9px] font-bold flex items-center gap-0.5 ${reciboTrendColor}`}>
+              {!hasReciboComparativo ? (
+                <Calendar size={10} />
+              ) : reciboTrendUp ? (
+                <ArrowUpRight size={10} />
+              ) : (
+                <ArrowDownRight size={10} />
+              )}
+              {reciboTrendLabel}
             </span>
           </div>
           <div className="p-2 bg-blue-600/10 text-blue-400 border border-blue-500/10 rounded-lg shrink-0">
@@ -145,7 +175,7 @@ export default function FinancialDashboard({ data }: FinancialDashboardProps) {
           <div className="flex flex-col gap-1">
             <span className="text-[9px] text-slate-500 uppercase tracking-widest font-bold">F.C. Projetado</span>
             <span className="text-base font-black text-white">{formatCurrencyMi(kpis.fluxoCaixaProjetado || 0)}</span>
-            <span className="text-[9px] text-slate-500 font-bold">Saldo em 31/05/2025</span>
+            <span className="text-[9px] text-slate-500 font-bold">F.C. Projetado Acumulado</span>
           </div>
           <div className="p-2 bg-teal-600/10 text-teal-400 border border-teal-500/10 rounded-lg shrink-0">
             <Calendar size={16} />
@@ -157,7 +187,7 @@ export default function FinancialDashboard({ data }: FinancialDashboardProps) {
           <div className="flex flex-col gap-1">
             <span className="text-[9px] text-slate-500 uppercase tracking-widest font-bold">F.C. Real</span>
             <span className="text-base font-black text-white">{formatCurrencyMi(kpis.fluxoCaixaReal || 0)}</span>
-            <span className="text-[9px] text-slate-500 font-bold">Saldo em 31/05/2025</span>
+            <span className="text-[9px] text-slate-500 font-bold">F.C. Real Acumulado</span>
           </div>
           <div className="p-2 bg-emerald-600/10 text-emerald-400 border border-emerald-500/10 rounded-lg shrink-0">
             <CheckCircle size={16} />
@@ -192,11 +222,21 @@ export default function FinancialDashboard({ data }: FinancialDashboardProps) {
               <LineChart data={curvaSData} margin={{ top: 5, right: 5, left: -25, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
                 <XAxis dataKey="mes" stroke="#64748b" fontSize={9} tickLine={false} />
-                <YAxis stroke="#64748b" fontSize={9} tickLine={false} domain={[0, 100]} tickFormatter={v => `${v}%`} />
+                <YAxis
+                  stroke="#64748b"
+                  fontSize={9}
+                  tickLine={false}
+                  domain={[0, 100]}
+                  tickFormatter={v => formatCurrencyCompact((Number(v) / 100) * (kpis.receitaContratada || 0) * 1_000_000)}
+                />
                 <Tooltip
                   contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '6px' }}
                   labelStyle={{ color: '#94a3b8', fontWeight: 'bold', fontSize: '9px' }}
                   itemStyle={{ fontSize: '9px', padding: '1px 0' }}
+                  formatter={(value: number, name: string) => [
+                    `${formatCurrencyRaw((Number(value) / 100) * (kpis.receitaContratada || 0) * 1_000_000)} (${Number(value).toFixed(1).replace('.', ',')}%)`,
+                    name,
+                  ]}
                 />
                 <Line name="Prev" type="monotone" dataKey="previstoFisico" stroke="#64748b" strokeDasharray="3 3" dot={false} />
                 <Line name="Fís" type="monotone" dataKey="realizadoFisico" stroke="#10b981" strokeWidth={2} dot={{ r: 1.5 }} />
@@ -216,11 +256,17 @@ export default function FinancialDashboard({ data }: FinancialDashboardProps) {
               <BarChart data={fluxoCaixaMensal} margin={{ top: 5, right: 5, left: -25, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
                 <XAxis dataKey="mes" stroke="#64748b" fontSize={9} tickLine={false} />
-                <YAxis stroke="#64748b" fontSize={9} tickLine={false} tickFormatter={v => `${v}M`} />
+                <YAxis
+                  stroke="#64748b"
+                  fontSize={9}
+                  tickLine={false}
+                  tickFormatter={v => formatCurrencyCompact(Number(v) * 1_000_000)}
+                />
                 <Tooltip
                   contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '6px' }}
                   labelStyle={{ color: '#94a3b8', fontWeight: 'bold', fontSize: '9px' }}
                   itemStyle={{ fontSize: '9px', padding: '1px 0' }}
+                  formatter={(value: number, name: string) => [formatMiAsBrl(Number(value)), name]}
                 />
                 <Legend iconSize={5} iconType="rect" wrapperStyle={{ fontSize: '8px', paddingTop: '4px' }} />
                 <Bar name="Projetado" dataKey="projetado" fill="#2563eb" radius={[2, 2, 0, 0]} />
@@ -319,7 +365,7 @@ export default function FinancialDashboard({ data }: FinancialDashboardProps) {
         {/* DEMONSTRATIVO DE RESULTADO */}
         <div className="lg:col-span-4 bg-[#0b1329] border border-slate-800 rounded-xl p-5 flex flex-col shadow-md">
           <h4 className="text-xs font-black uppercase text-slate-300 tracking-wider mb-3 border-b border-slate-800 pb-2">
-            DEMONSTRATIVO DE RESULTADO (ACUMULADO)
+            DEMONSTRATIVO DE RESULTADO — ÚLT. 3 MESES (SIENGE)
           </h4>
           <div className="overflow-x-auto flex-1 max-h-[220px]">
             <table className="w-full text-left text-xs font-medium border-collapse">
@@ -370,7 +416,7 @@ export default function FinancialDashboard({ data }: FinancialDashboardProps) {
         {/* FLUXO DE CAIXA DETALHADO */}
         <div className="lg:col-span-3 bg-[#0b1329] border border-slate-800 rounded-xl p-5 flex flex-col shadow-md">
           <h4 className="text-xs font-black uppercase text-slate-300 tracking-wider mb-3 border-b border-slate-800 pb-2">
-            FLUXO DE CAIXA DETALHADO (PRÓXIMOS 6 MESES)
+            FLUXO DE CAIXA — ÚLT. 3 MESES + PROJEÇÃO ATÉ DEZ/{new Date().getFullYear()}
           </h4>
           <div className="overflow-x-auto flex-1 max-h-[220px]">
             <table className="w-full text-left text-xs font-medium border-collapse">
@@ -384,11 +430,16 @@ export default function FinancialDashboard({ data }: FinancialDashboardProps) {
               </thead>
               <tbody className="divide-y divide-slate-800/40 text-slate-300">
                 {fluxoCaixaDetalhado.map((row, idx) => (
-                  <tr key={idx} className="hover:bg-slate-800/20 text-slate-200 transition-colors">
-                    <td className="py-2 px-2 font-semibold text-[11px] text-slate-400">{row.mes}</td>
+                  <tr key={idx} className={`hover:bg-slate-800/20 transition-colors ${row.isProjection ? 'opacity-60' : 'text-slate-200'}`}>
+                    <td className="py-2 px-2 font-semibold text-[11px] text-slate-400">
+                      {row.mes}
+                      {row.isProjection && <span className="ml-1 text-[8px] text-amber-500 font-black">PROJ</span>}
+                    </td>
                     <td className="py-2 px-2 text-right font-mono text-[11px] text-emerald-400">+{formatCurrencyRaw(row.entradas)}</td>
                     <td className="py-2 px-2 text-right font-mono text-[11px] text-red-400">-{formatCurrencyRaw(row.saidas)}</td>
-                    <td className="py-2 px-2 text-right font-mono text-[11px] font-bold">{formatCurrencyRaw(row.saldoReal)}</td>
+                    <td className="py-2 px-2 text-right font-mono text-[11px] font-bold">
+                      {row.isProjection ? <span className="text-amber-400">{formatCurrencyRaw(row.saldoProjetado)}</span> : formatCurrencyRaw(row.saldoReal)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
